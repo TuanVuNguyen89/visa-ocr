@@ -4,3 +4,4 @@ uvicorn[standard]>=0.30
 python-multipart>=0.0.9
 python-dotenv>=1.0
 pillow>=11
+openpyxl>=3.1

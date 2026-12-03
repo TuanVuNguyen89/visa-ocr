@@ -18,12 +18,14 @@ import unicodedata
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import export_xlsx as export_xlsx_mod
 import ocr
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -383,6 +385,22 @@ def export_csv(include_duplicates: bool = False):
     name = f"phieu-visa-{time.strftime('%Y%m%d-%H%M')}.csv"
     return StreamingResponse(iter([buf.getvalue().encode("utf-8")]), media_type="text/csv",
                              headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.get("/api/export.xlsx")
+def export_xlsx(month: str = "", include_duplicates: bool = False):
+    """month: 'YYYY-MM' to export only cards entered that month (empty = everything)."""
+    sql, args = "SELECT * FROM records WHERE 1=1", []
+    if not include_duplicates:
+        sql += " AND status != 'duplicate'"
+    if re.fullmatch(r"\d{4}-\d{2}", month):
+        sql += " AND substr(created_at, 1, 7) = ?"
+        args.append(month)
+    data = export_xlsx_mod.build_workbook(q(sql + " ORDER BY id", args))
+    label = f"Tháng {int(month[5:])}-{month[:4]}" if month else time.strftime("%d-%m-%Y")
+    name = f"Data phiếu visa {label}.xlsx"
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename=\"phieu-visa.xlsx\"; filename*=UTF-8''{quote(name)}"})
 
 
 app.mount("/crops", StaticFiles(directory=CROP_DIR), name="crops")

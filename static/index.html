@@ -51,6 +51,9 @@
   .popover label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
   .popover select { width: 100%; padding: 7px; border: 1px solid #D5DAE0; border-radius: var(--radius-s); background: #fff; }
   .popover a { display: block; margin-top: 12px; color: var(--ink); font-size: 14px; }
+  .popover .check { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; color: var(--text); font-size: 14px; cursor: pointer; }
+  .primary-btn { width: 100%; margin-top: 14px; padding: 9px; border: 0; border-radius: var(--radius-s); background: var(--ink); color: #fff; font-weight: 600; }
+  .primary-btn:hover { filter: brightness(1.1); }
 
   /* ---------- intake strip */
   .intake { display: flex; gap: 8px; padding: 4px 28px 14px; overflow-x: auto; align-items: center; scrollbar-width: thin; }
@@ -159,9 +162,17 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="search" placeholder="Tìm" aria-label="Tìm theo tên, SĐT, lớp, trường">
   </label>
-  <a class="icon-btn" href="/api/export.csv" title="Tải file CSV (không gồm phiếu trùng)" aria-label="Tải file CSV">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
-  </a>
+  <div style="position:relative">
+    <button class="icon-btn" id="dl" title="Tải Excel" aria-label="Tải Excel" aria-expanded="false">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+    </button>
+    <div class="popover" id="export" hidden>
+      <label for="month">Phiếu nhập trong</label>
+      <select id="month"></select>
+      <label class="check"><input type="checkbox" id="withDup"> Gồm cả phiếu trùng</label>
+      <button class="primary-btn" id="dlGo">Tải Excel</button>
+    </div>
+  </div>
   <div style="position:relative">
     <button class="icon-btn" id="gear" aria-label="Cài đặt" aria-expanded="false">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -169,7 +180,7 @@
     <div class="popover" id="settings" hidden>
       <label for="model">Model đọc phiếu</label>
       <select id="model"></select>
-      <a href="/api/export.csv?include_duplicates=true">Tải CSV gồm cả phiếu trùng</a>
+      <a href="/api/export.csv">Tải file CSV</a>
     </div>
   </div>
 </div>
@@ -221,7 +232,23 @@ $("#gear").onclick = e => {
   e.stopPropagation();
   const p = $("#settings"); p.hidden = !p.hidden; $("#gear").setAttribute("aria-expanded", !p.hidden);
 };
+$("#dl").onclick = e => {
+  e.stopPropagation();
+  // months that have cards, newest first
+  const months = [...new Set(records.map(r => (r.created_at || "").slice(0, 7)).filter(Boolean))].sort().reverse();
+  const keep = $("#month").value;
+  $("#month").innerHTML = `<option value="">Tất cả</option>` +
+    months.map(m => `<option value="${m}">Tháng ${+m.slice(5)}/${m.slice(0, 4)}</option>`).join("");
+  if ([...$("#month").options].some(o => o.value === keep)) $("#month").value = keep;
+  const p = $("#export"); p.hidden = !p.hidden; $("#dl").setAttribute("aria-expanded", !p.hidden);
+};
+$("#dlGo").onclick = () => {
+  const qs = new URLSearchParams({month: $("#month").value, include_duplicates: $("#withDup").checked});
+  location.href = "/api/export.xlsx?" + qs;
+  $("#export").hidden = true;
+};
 document.addEventListener("click", e => {
+  if (!e.target.closest("#export, #dl")) $("#export").hidden = true;
   if (!e.target.closest("#settings, #gear")) $("#settings").hidden = true;
   if (!e.target.closest("#thumbPop, .thumb")) $("#thumbPop").hidden = true;
 });
@@ -457,7 +484,7 @@ function openModal(src, uploadId) {
   m.classList.add("open");
 }
 $("#modal").onclick = () => $("#modal").classList.remove("open");
-addEventListener("keydown", e => { if (e.key === "Escape") { $("#modal").classList.remove("open"); $("#settings").hidden = true; $("#thumbPop").hidden = true; } });
+addEventListener("keydown", e => { if (e.key === "Escape") { $("#modal").classList.remove("open"); $("#settings").hidden = true; $("#export").hidden = true; $("#thumbPop").hidden = true; } });
 
 // ---------- live refresh
 async function refresh() {

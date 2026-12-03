@@ -8,9 +8,9 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-COPY app.py ocr.py ./
+COPY app.py ocr.py export_xlsx.py ./
 COPY static ./static
-RUN python -m py_compile app.py ocr.py \
+RUN python -m py_compile app.py ocr.py export_xlsx.py \
  && useradd --uid 1000 --create-home app \
  && mkdir -p /app/data && chown app:app /app/data
 

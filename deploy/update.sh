@@ -8,7 +8,11 @@ flock -n 9 || exit 0            # lần chạy trước chưa xong thì bỏ qua
 
 old=$(docker inspect --format '{{.Image}}' visa-ocr 2>/dev/null || echo none)
 docker compose pull --quiet app
-docker compose up -d --remove-orphans app >/dev/null 2>&1
+if ! out=$(docker compose up -d --remove-orphans app 2>&1); then
+  echo "$(date '+%F %T') LỖI khởi động container:"
+  echo "$out"
+  exit 1
+fi
 new=$(docker inspect --format '{{.Image}}' visa-ocr 2>/dev/null || echo none)
 
 if [ "$old" != "$new" ]; then
