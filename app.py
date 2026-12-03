@@ -155,15 +155,22 @@ _pool = ThreadPoolExecutor(max_workers=IMAGE_WORKERS)
 _save_lock = threading.Lock()  # serialise "check duplicate + insert" so two photos of the same card can't race
 
 
+def upload_path(up) -> str:
+    """Stored paths may be absolute from another machine/folder: always resolve inside UPLOAD_DIR."""
+    return os.path.join(UPLOAD_DIR, os.path.basename(up["path"])) if up and up["path"] else ""
+
+
 def process_upload(upload_id: str):
     up = q("SELECT * FROM uploads WHERE id=?", (upload_id,), one=True)
     if not up or up["status"] not in ("queued",):
         return
     execute("UPDATE uploads SET status='processing', error=NULL WHERE id=?", (upload_id,))
     try:
-        with open(up["path"], "rb") as f:
+        with open(upload_path(up), "rb") as f:
             result = ocr.process_image(f.read(), model=up["model"])
         with _save_lock:
+            if not q("SELECT 1 FROM uploads WHERE id=?", (upload_id,), one=True):
+                return  # photo was deleted while it was being read
             for i, card in enumerate(result["cards"]):
                 crop_name = f"{upload_id}_{i}.jpg"
                 with open(os.path.join(CROP_DIR, crop_name), "wb") as f:
@@ -287,12 +294,39 @@ def retry_upload(upload_id: str, model: str = Form("")):
     return {"ok": True}
 
 
+def _remove_file(path: str | None):
+    if path:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+@app.delete("/api/uploads/{upload_id}")
+def delete_upload(upload_id: str):
+    """Delete a photo, the cards read from it and their crops. Duplicate-photo markers pointing at it go too."""
+    up = q("SELECT * FROM uploads WHERE id=?", (upload_id,), one=True)
+    if not up:
+        raise HTTPException(404)
+    if up["status"] == "processing":
+        raise HTTPException(409, "Ảnh đang được đọc, chờ xong rồi xoá")
+    with _save_lock:
+        old = q("SELECT id, crop FROM records WHERE upload_id=?", (upload_id,))
+        execute("DELETE FROM records WHERE upload_id=?", (upload_id,))
+        for r in old:
+            recheck_dependents(r["id"])
+            _remove_file(os.path.join(CROP_DIR, r["crop"]) if r["crop"] else None)
+        execute("DELETE FROM uploads WHERE id=? OR duplicate_of=?", (upload_id, upload_id))
+    _remove_file(upload_path(up))
+    return {"ok": True, "deleted_records": len(old)}
+
+
 @app.get("/api/uploads/{upload_id}/image")
 def upload_image(upload_id: str):
-    up = q("SELECT path FROM uploads WHERE id=?", (upload_id,), one=True)
-    if not up or not up["path"] or not os.path.exists(up["path"]):
+    path = upload_path(q("SELECT path FROM uploads WHERE id=?", (upload_id,), one=True))
+    if not path or not os.path.exists(path):
         raise HTTPException(404)
-    return FileResponse(up["path"])
+    return FileResponse(path)
 
 
 def _record_out(r):
