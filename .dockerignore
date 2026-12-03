@@ -1,0 +1,7 @@
+.env
+data/
+deploy/
+.git/
+.github/
+__pycache__/
+*.pyc

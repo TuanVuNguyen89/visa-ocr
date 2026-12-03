@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phiếu xin visa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --desk: #E6EAEF;
+    --paper: #FFFFFF;
+    --print: #000000;
+    --text: #2B2F36;
+    --muted: #8A929D;
+    --rule: #A9B1BB;
+    --ink: #1F45B5;
+    --marker: #FFE45E;
+    --red: #C8372D;
+    --green: #1E8A55;
+    --radius-s: 6px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--desk); color: var(--text);
+         font: 15px/1.5 "Be Vietnam Pro", system-ui, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  /* ---------- top bar */
+  .bar { position: sticky; top: 0; z-index: 10; background: var(--desk);
+         display: flex; align-items: center; gap: 20px; padding: 14px 28px 10px; flex-wrap: wrap; }
+  .brand { font-weight: 800; font-size: 22px; letter-spacing: -.4px; color: var(--print); margin: 0; white-space: nowrap; }
+  .tabs { display: flex; gap: 2px; background: rgba(255,255,255,.55); padding: 3px; border-radius: 999px; }
+  .tab { border: 0; background: none; padding: 6px 14px; border-radius: 999px; color: var(--muted); font-weight: 500; font-size: 14px; }
+  .tab b { font-weight: 600; margin-left: 4px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .tab[aria-pressed="true"] { background: var(--paper); color: var(--print); box-shadow: 0 1px 2px rgba(20,30,50,.12); }
+  .tab.review b { background: var(--marker); padding: 0 6px; border-radius: 4px; }
+  .grow { flex: 1; }
+  .search { display: flex; align-items: center; gap: 6px; background: var(--paper); border-radius: 999px; padding: 6px 14px; width: 240px; }
+  .search input { border: 0; outline: 0; background: none; width: 100%; font-size: 14px; }
+  .search svg { flex: none; color: var(--muted); }
+  .icon-btn { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--paper);
+              display: inline-grid; place-items: center; color: var(--text); text-decoration: none; position: relative; }
+  .icon-btn:hover { color: var(--ink); }
+  .popover { position: absolute; right: 0; top: 44px; background: var(--paper); border-radius: 10px; padding: 14px;
+             width: 280px; box-shadow: 0 8px 30px rgba(20,30,50,.18); text-align: left; z-index: 20; cursor: default; }
+  .popover label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .popover select { width: 100%; padding: 7px; border: 1px solid #D5DAE0; border-radius: var(--radius-s); background: #fff; }
+  .popover a { display: block; margin-top: 12px; color: var(--ink); font-size: 14px; }
+
+  /* ---------- intake strip */
+  .intake { display: flex; gap: 8px; padding: 4px 28px 14px; overflow-x: auto; align-items: center; scrollbar-width: thin; }
+  .add { flex: none; width: 64px; height: 64px; border-radius: 10px; border: 2px dashed var(--rule); background: transparent;
+         color: var(--muted); font-size: 28px; font-weight: 400; line-height: 1; }
+  .add:hover { border-color: var(--ink); color: var(--ink); }
+  .thumb { flex: none; width: 64px; height: 64px; border-radius: 10px; border: 0; padding: 0; position: relative;
+           background: #CDD3DA center/cover no-repeat; }
+  .thumb.dim { opacity: .45; }
+  .thumb .dot { position: absolute; right: -5px; top: -5px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
+                display: grid; place-items: center; font-size: 12px; font-weight: 600; color: #fff; border: 2px solid var(--desk); }
+  .dot.done { background: var(--green); }
+  .dot.error { background: var(--red); }
+  .dot.dup { background: var(--muted); }
+  .thumb .ring { position: absolute; inset: 0; border-radius: 10px; background: rgba(255,255,255,.55); display: grid; place-items: center; }
+  .ring::after { content: ""; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--ink); border-right-color: transparent; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .intake-note { color: var(--muted); font-size: 13px; white-space: nowrap; padding-left: 6px; }
+  .thumb-pop { width: 260px; top: auto; }
+  .thumb-pop p { margin: 0 0 6px; font-size: 13.5px; overflow-wrap: anywhere; }
+  .thumb-pop .err { color: var(--red); }
+  .thumb-pop .row { display: flex; gap: 8px; margin-top: 10px; }
+  .pill { border: 1px solid #D5DAE0; background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; text-decoration: none; color: var(--text); }
+  .pill:hover { border-color: var(--ink); color: var(--ink); }
+
+  /* ---------- sheets (one per record) */
+  main { padding: 0 28px 80px; display: grid; gap: 10px; }
+  .sheet { background: var(--paper); border-radius: 10px; display: grid; grid-template-columns: minmax(280px, 420px) minmax(0, 660px) 1fr auto;
+           gap: 22px; padding: 14px 14px 14px 18px; position: relative; align-items: center; }
+  .sheet::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: transparent; }
+  .sheet.review::before { background: var(--marker); }
+  .sheet.verified::before { background: var(--green); }
+  .sheet.dup { opacity: .7; }
+  .sheet.dup::before { background: var(--muted); }
+  .crop { width: 100%; max-height: 220px; object-fit: contain; border-radius: var(--radius-s); cursor: zoom-in; display: block; background: #EEF1F4; }
+  .side { grid-column: 4; }
+
+  .form { display: grid; gap: 6px; min-width: 0; }
+  .line { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .line label { flex: none; font-size: 13.5px; color: var(--muted); width: 50px; }
+  .line label.inline { width: auto; margin-left: 12px; }
+  .field { flex: 1; min-width: 0; border: 0; border-bottom: 1.5px dotted var(--rule); background: transparent;
+           padding: 2px 4px 1px; font-size: 17px; font-weight: 500; color: var(--ink); border-radius: 0; }
+  .field:hover { border-bottom-color: var(--text); }
+  .field:focus { outline: none; border-bottom: 1.5px solid var(--ink); background: #F3F6FD; }
+  .field.lop { flex: 0 0 90px; }
+  .field.sdt { flex: 0 0 150px; font-variant-numeric: tabular-nums; letter-spacing: .4px; }
+  .field.flag { background: linear-gradient(transparent 18%, var(--marker) 18%, var(--marker) 88%, transparent 88%); }
+  .field.bad { color: var(--red); background: linear-gradient(transparent 18%, #FBE0DD 18%, #FBE0DD 88%, transparent 88%); }
+  .field.saved { animation: saved 1.2s; }
+  @keyframes saved { from { background: #D9F2E5; } }
+
+  .ticks { display: flex; gap: 14px; margin-left: 18px; flex-wrap: wrap; }
+  .tick { border: 0; background: none; padding: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text); }
+  .tick .box { width: 17px; height: 17px; border: 1.5px solid var(--text); border-radius: 3px; display: grid; place-items: center; }
+  .tick[aria-pressed="true"] .box::after { content: ""; width: 10px; height: 5px; border-left: 2.5px solid var(--ink); border-bottom: 2.5px solid var(--ink);
+                                            transform: rotate(-45deg) translate(1px, -1px); }
+  .ticks.flag { background: var(--marker); border-radius: 4px; padding: 0 6px; }
+
+  .side { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .act { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid #D5DAE0; background: #fff; display: grid; place-items: center; color: var(--muted); }
+  .act:hover { border-color: var(--text); color: var(--text); }
+  .act.ok:hover { border-color: var(--green); color: var(--green); }
+  .act.ok[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+  .act.del:hover { border-color: var(--red); color: var(--red); }
+  .info { position: relative; }
+  .tip { display: none; position: absolute; right: 46px; top: 50%; transform: translateY(-50%); width: 300px; background: var(--print); color: #fff;
+         font-size: 13px; line-height: 1.45; padding: 10px 12px; border-radius: 8px; z-index: 5; text-align: left; }
+  .info:hover .tip, .info:focus-within .tip { display: block; }
+  .tip ul { margin: 0; padding-left: 16px; }
+  .duptag { font-size: 13px; color: var(--muted); margin-left: 62px; }
+  .duptag button { border: 0; background: none; color: var(--ink); text-decoration: underline; padding: 0; font-size: 13px; }
+
+  /* ---------- empty / drop */
+  .empty { text-align: center; padding: 70px 20px; color: var(--muted); }
+  .empty strong { display: block; font-size: 20px; color: var(--text); font-weight: 600; margin-bottom: 4px; }
+  .dropzone { position: fixed; inset: 0; z-index: 50; background: rgba(31,69,181,.12); border: 3px dashed var(--ink); display: none;
+              place-items: center; font-size: 22px; font-weight: 600; color: var(--ink); pointer-events: none; }
+  body.dragging .dropzone { display: grid; }
+
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none; place-items: center; z-index: 40; padding: 24px; }
+  #modal.open { display: grid; }
+  #modal img { max-width: 100%; max-height: 90vh; border-radius: 6px; }
+  #modal .pill { position: absolute; top: 16px; right: 20px; }
+  #toast { position: fixed; bottom: 22px; left: 50%; transform: translate(-50%, 10px); background: var(--print); color: #fff; padding: 9px 18px;
+           border-radius: 999px; opacity: 0; transition: .2s; pointer-events: none; z-index: 60; font-size: 14px; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 900px) {
+    .bar, .intake { padding-left: 14px; padding-right: 14px; }
+    main { padding: 0 14px 60px; }
+    .sheet { grid-template-columns: 1fr; gap: 12px; }
+    .side { grid-column: 1; flex-direction: row; justify-content: flex-end; }
+    .search { width: 100%; order: 5; }
+    .tip { right: auto; left: 0; top: 46px; transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1 class="brand">Phiếu xin visa</h1>
+  <div class="tabs" id="tabs" role="group" aria-label="Lọc phiếu"></div>
+  <div class="grow"></div>
+  <label class="search">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="search" placeholder="Tìm" aria-label="Tìm theo tên, SĐT, lớp, trường">
+  </label>
+  <a class="icon-btn" href="/api/export.csv" title="Tải file CSV (không gồm phiếu trùng)" aria-label="Tải file CSV">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+  </a>
+  <div style="position:relative">
+    <button class="icon-btn" id="gear" aria-label="Cài đặt" aria-expanded="false">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+    <div class="popover" id="settings" hidden>
+      <label for="model">Model đọc phiếu</label>
+      <select id="model"></select>
+      <a href="/api/export.csv?include_duplicates=true">Tải CSV gồm cả phiếu trùng</a>
+    </div>
+  </div>
+</div>
+
+<div class="intake" id="intake">
+  <button class="add" id="add" title="Thêm ảnh (hoặc kéo thả, Ctrl+V)" aria-label="Thêm ảnh">+</button>
+  <input id="file" type="file" accept="image/*" multiple hidden>
+  <div id="thumbs" style="display:contents"></div>
+</div>
+
+<main id="list"></main>
+
+<div class="popover thumb-pop" id="thumbPop" hidden></div>
+<div class="dropzone">Thả ảnh để đọc phiếu</div>
+<div id="modal"><a class="pill" id="modalLink" hidden>Xem ảnh gốc</a><img alt=""></div>
+<div id="toast" role="status"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => (s ?? "").toString().replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const QT = [["dai_hoc", "Đại học"], ["nghe", "Nghề"], ["khac", "Khác"]];
+const STATUS = {queued: "Đang chờ", uploading: "Đang tải lên", processing: "Đang đọc", done: "Xong", error: "Lỗi", duplicate: "Ảnh đã có"};
+const MAX_SIDE = 3000, BATCH = 4;
+const ICON = {
+  ok: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  del: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  info: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
+};
+
+let records = [], uploads = [], local = [];
+let tab = "all", search = "", lastSig = "";
+
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2400); }
+async function api(url, opts = {}) {
+  const r = await fetch(url, opts);
+  if (!r.ok) throw new Error((await r.text()) || r.statusText);
+  return r.json();
+}
+
+// ---------- settings
+(async () => {
+  const c = await api("/api/config");
+  const saved = localStorage.getItem("model");
+  const pick = saved && c.models.includes(saved) ? saved : c.default_model;
+  $("#model").innerHTML = c.models.map(m => `<option value="${esc(m)}" ${m === pick ? "selected" : ""}>${esc(m.split("/").pop())}</option>`).join("");
+  $("#model").onchange = e => localStorage.setItem("model", e.target.value);
+})();
+$("#gear").onclick = e => {
+  e.stopPropagation();
+  const p = $("#settings"); p.hidden = !p.hidden; $("#gear").setAttribute("aria-expanded", !p.hidden);
+};
+document.addEventListener("click", e => {
+  if (!e.target.closest("#settings, #gear")) $("#settings").hidden = true;
+  if (!e.target.closest("#thumbPop, .thumb")) $("#thumbPop").hidden = true;
+});
+
+// ---------- adding photos (button, drag anywhere, paste)
+$("#add").onclick = () => $("#file").click();
+$("#file").onchange = () => { handleFiles([...$("#file").files]); $("#file").value = ""; };
+let dragDepth = 0;
+addEventListener("dragenter", e => { if (e.dataTransfer?.types.includes("Files")) { dragDepth++; document.body.classList.add("dragging"); } });
+addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging"); handleFiles([...e.dataTransfer.files]); });
+addEventListener("paste", e => {
+  const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith("image/"));
+  if (files.length) handleFiles(files);
+});
+
+async function sha256(file) {
+  if (!crypto.subtle) return "";
+  const buf = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function shrink(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size < 4e6) return file;
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", {type: "image/jpeg"});
+  } catch { return file; }
+}
+async function handleFiles(files) {
+  files = files.filter(f => f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic)$/i.test(f.name));
+  if (!files.length) return;
+  const model = $("#model").value;
+  const items = files.map(f => ({file: f, filename: f.name, status: "uploading", thumb: URL.createObjectURL(f)}));
+  local.unshift(...items); renderThumbs();
+  for (let i = 0; i < items.length; i += BATCH) {
+    const chunk = items.slice(i, i + BATCH);
+    try {
+      const prepared = await Promise.all(chunk.map(async it => ({hash: await sha256(it.file), file: await shrink(it.file)})));
+      const fd = new FormData();
+      prepared.forEach(p => fd.append("files", p.file));
+      fd.append("hashes", JSON.stringify(prepared.map(p => p.hash)));
+      fd.append("model", model);
+      const res = await api("/api/upload", {method: "POST", body: fd});
+      res.uploads.forEach((u, k) => { chunk[k].id = u.id; chunk[k].status = u.status; });
+      const dups = res.uploads.filter(u => u.status === "duplicate").length;
+      if (dups) toast(`Bỏ qua ${dups} ảnh đã có`);
+    } catch (e) {
+      chunk.forEach(it => { it.status = "error"; it.error = "Không tải lên được: " + e.message; });
+    }
+    renderThumbs(); refresh();
+  }
+}
+
+// ---------- intake strip
+function allUploads() {
+  const known = new Set(uploads.map(u => u.id));
+  local = local.filter(it => !(it.id && known.has(it.id)));
+  return [...local, ...uploads];
+}
+function renderThumbs() {
+  const list = allUploads();
+  const busy = list.filter(u => ["uploading", "queued", "processing"].includes(u.status)).length;
+  $("#thumbs").innerHTML = list.map((u, i) => {
+    const src = u.thumb || (u.id && u.status !== "duplicate" ? `/api/uploads/${u.id}/image` : "");
+    let mark = "";
+    if (["uploading", "queued", "processing"].includes(u.status)) mark = `<span class="ring"></span>`;
+    else if (u.status === "done") mark = `<span class="dot done">${u.n_cards}</span>`;
+    else if (u.status === "error") mark = `<span class="dot error">!</span>`;
+    else if (u.status === "duplicate") mark = `<span class="dot dup">=</span>`;
+    return `<button class="thumb ${u.status === "duplicate" || u.status === "queued" ? "dim" : ""}" data-i="${i}"
+      style="${src ? `background-image:url('${src}')` : ""}" aria-label="${esc(u.filename)}: ${STATUS[u.status]}">${mark}</button>`;
+  }).join("") + (busy ? `<span class="intake-note">Đang đọc ${busy} ảnh</span>`
+               : list.length ? "" : `<span class="intake-note">Thêm ảnh phiếu, hoặc kéo thả vào bất kỳ đâu</span>`);
+  $("#thumbs").querySelectorAll(".thumb").forEach(b => b.onclick = e => { e.stopPropagation(); showThumb(list[+b.dataset.i], b); });
+}
+function showThumb(u, el) {
+  const p = $("#thumbPop"), r = el.getBoundingClientRect();
+  let info = STATUS[u.status];
+  if (u.status === "done") info = `${u.n_cards} phiếu`;
+  p.innerHTML = `<p><b>${esc(u.filename)}</b></p><p>${info}${u.model ? `, ${esc(u.model.split("/").pop())}` : ""}</p>
+    ${u.error ? `<p class="err">${esc(u.error)}</p>` : ""}
+    <div class="row">
+      ${u.id && u.status !== "duplicate" ? `<button class="pill" onclick="openModal('/api/uploads/${u.id}/image')">Xem ảnh</button>` : ""}
+      ${u.id && ["done", "error"].includes(u.status) ? `<button class="pill" onclick="retry('${u.id}')">Đọc lại</button>` : ""}
+    </div>`;
+  p.style.position = "fixed";
+  p.style.left = Math.min(r.left, innerWidth - 280) + "px";
+  p.style.top = r.bottom + 8 + "px";
+  p.hidden = false;
+}
+async function retry(id) {
+  if (!confirm("Đọc lại ảnh này? Các phiếu lấy từ ảnh này, kể cả phần đã sửa, sẽ được thay mới.")) return;
+  $("#thumbPop").hidden = true;
+  const fd = new FormData(); fd.append("model", $("#model").value);
+  try { await api(`/api/uploads/${id}/retry`, {method: "POST", body: fd}); refresh(); }
+  catch (e) { toast(e.message); }
+}
+
+// ---------- records
+const needsReview = r => r.status === "new" && r.warnings.length > 0;
+function fieldIssues(r) {
+  // map backend warnings onto the field they concern -> {field: [reasons]}
+  const out = {ten: [], lop: [], truong: [], sdt: [], quan_tam: []};
+  for (const w of r.warnings) {
+    if (/tên/i.test(w) && !/Khó đọc/.test(w)) out.ten.push(w);
+    else if (/SĐT/.test(w)) out.sdt.push(w);
+    else if (/Lớp/.test(w)) out.lop.push(w);
+    else if (/Tick/.test(w)) out.quan_tam.push(w);
+    else if (/Khó đọc/.test(w)) w.split(":")[1].split(",").map(s => s.trim()).forEach(k => out[k]?.push("Chữ khó đọc, hãy so với ảnh"));
+  }
+  return out;
+}
+const hardError = w => /Thiếu|không hợp lệ|sai định dạng/.test(w);
+
+function filtered() {
+  const s = search.trim().toLowerCase();
+  return records.filter(r => {
+    if (tab === "all" && r.status === "duplicate") return false;
+    if (tab === "review" && !needsReview(r)) return false;
+    if (tab === "verified" && r.status !== "verified") return false;
+    if (tab === "dup" && r.status !== "duplicate") return false;
+    return !s || [r.ten, r.lop, r.truong, r.sdt].some(v => (v ?? "").toLowerCase().includes(s));
+  });
+}
+function renderTabs() {
+  const n = {
+    all: records.filter(r => r.status !== "duplicate").length,
+    review: records.filter(needsReview).length,
+    verified: records.filter(r => r.status === "verified").length,
+    dup: records.filter(r => r.status === "duplicate").length,
+  };
+  const names = {all: "Tất cả", review: "Cần xem", verified: "Đã duyệt", dup: "Trùng"};
+  $("#tabs").innerHTML = Object.keys(names).map(k =>
+    `<button class="tab ${k}" aria-pressed="${tab === k}" onclick="setTab('${k}')">${names[k]}<b>${n[k]}</b></button>`).join("");
+}
+function setTab(k) { tab = k; renderTabs(); renderList(); }
+$("#search").oninput = e => { search = e.target.value; renderList(); };
+
+function input(r, k, cls, issues) {
+  const reasons = issues[k];
+  const state = reasons.some(hardError) ? "bad" : reasons.length ? "flag" : "";
+  return `<input class="field ${cls} ${state}" data-id="${r.id}" data-k="${k}" value="${esc(r[k])}"
+    ${reasons.length ? `title="${esc(reasons.join(". "))}"` : ""} aria-label="${k}">`;
+}
+
+function renderList() {
+  const list = filtered();
+  const act = document.activeElement;
+  const keep = act?.dataset?.id ? [act.dataset.id, act.dataset.k] : null;
+  if (!list.length) {
+    const msg = {
+      all: ["Chưa có phiếu", "Thêm ảnh bằng nút + hoặc kéo thả ảnh vào trang"],
+      review: ["Không còn phiếu cần xem", "Mọi phiếu đều đã đọc rõ"],
+      verified: ["Chưa duyệt phiếu nào", "Bấm ✓ ở phiếu đã kiểm tra xong"],
+      dup: ["Không có phiếu trùng", ""],
+    }[tab];
+    $("#list").innerHTML = `<div class="empty"><strong>${search ? "Không tìm thấy" : msg[0]}</strong>${search ? "" : msg[1]}</div>`;
+    return;
+  }
+  $("#list").innerHTML = list.map(r => {
+    const issues = r.edited ? {ten: [], lop: [], truong: [], sdt: [], quan_tam: []} : fieldIssues(r);
+    if (r.edited) r.warnings.filter(hardError).forEach(w => (/SĐT/.test(w) ? issues.sdt : /Lớp/.test(w) ? issues.lop : issues.ten).push(w));
+    const chosen = (r.quan_tam || "").split(",");
+    const cls = r.status === "duplicate" ? "dup" : r.status === "verified" ? "verified" : needsReview(r) ? "review" : "";
+    const notes = [...r.warnings, ...(r.ghi_chu ? [r.ghi_chu] : [])];
+    return `<article class="sheet ${cls}">
+      <img class="crop" loading="lazy" src="/crops/${esc(r.crop)}" alt="Ảnh phiếu ${r.id}" onclick="openModal(this.src, '${r.upload_id}')">
+      <div class="form">
+        <div class="line"><label>Tên</label>${input(r, "ten", "", issues)}</div>
+        <div class="line"><label>Lớp</label>${input(r, "lop", "lop", issues)}<label class="inline">Trường</label>${input(r, "truong", "", issues)}</div>
+        <div class="line"><label>SĐT</label>${input(r, "sdt", "sdt", issues)}
+          <div class="ticks ${issues.quan_tam.length ? "flag" : ""}" ${issues.quan_tam.length ? `title="${esc(issues.quan_tam.join(". "))}"` : ""}>
+            ${QT.map(([v, t]) => `<button class="tick" data-id="${r.id}" data-v="${v}" aria-pressed="${chosen.includes(v)}"><span class="box"></span>${t}</button>`).join("")}
+          </div>
+        </div>
+        ${r.status === "duplicate" ? `<div class="duptag">${esc(r.dup_reason || "Trùng")}. <button onclick="setStatus(${r.id}, 'not_duplicate')">Không phải trùng</button></div>` : ""}
+      </div>
+      <div class="side">
+        ${r.status !== "duplicate" ? `<button class="act ok" aria-pressed="${r.status === "verified"}" title="${r.status === "verified" ? "Bỏ duyệt" : "Duyệt"}"
+            aria-label="Duyệt" onclick="setStatus(${r.id}, '${r.status === "verified" ? "new" : "verified"}')">${ICON.ok}</button>` : ""}
+        <button class="act del" title="Xoá" aria-label="Xoá" onclick="del(${r.id})">${ICON.del}</button>
+        ${notes.length && !r.edited ? `<span class="info"><button class="act" aria-label="Ghi chú">${ICON.info}</button>
+            <span class="tip"><ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul></span></span>` : ""}
+      </div>
+    </article>`;
+  }).join("");
+  if (keep) $(`.field[data-id="${keep[0]}"][data-k="${keep[1]}"]`)?.focus();
+}
+
+async function patch(id, body, focusKey) {
+  try {
+    const r = await api(`/api/records/${id}`, {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    records[records.findIndex(x => x.id === r.id)] = r;
+    lastSig = "";
+    if (r.status === "duplicate" && body.status === undefined) toast(r.dup_reason);
+    renderTabs(); renderList();
+    if (focusKey) $(`.field[data-id="${id}"][data-k="${focusKey}"]`)?.classList.add("saved");
+  } catch (e) { toast("Chưa lưu được: " + e.message); }
+}
+$("#list").addEventListener("change", e => {
+  const el = e.target; if (!el.dataset.k) return;
+  patch(el.dataset.id, {[el.dataset.k]: el.value.trim() || null}, el.dataset.k);
+});
+$("#list").addEventListener("click", e => {
+  const t = e.target.closest(".tick"); if (!t) return;
+  const r = records.find(x => x.id == t.dataset.id);
+  patch(r.id, {quan_tam: r.quan_tam === t.dataset.v ? null : t.dataset.v});
+});
+$("#list").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || !e.target.dataset.k) return;
+  const all = [...document.querySelectorAll(`.field[data-k="${e.target.dataset.k}"]`)];
+  const next = all[all.indexOf(e.target) + 1];
+  e.target.blur(); next?.focus(); next?.select();
+});
+const setStatus = (id, status) => patch(id, {status});
+async function del(id) {
+  if (!confirm(`Xoá phiếu này?`)) return;
+  await api(`/api/records/${id}`, {method: "DELETE"}); refresh();
+}
+
+// ---------- image viewer
+function openModal(src, uploadId) {
+  const m = $("#modal"), link = $("#modalLink");
+  m.querySelector("img").src = src;
+  link.hidden = !uploadId;
+  link.onclick = e => { e.stopPropagation(); openModal(`/api/uploads/${uploadId}/image`); };
+  m.classList.add("open");
+}
+$("#modal").onclick = () => $("#modal").classList.remove("open");
+addEventListener("keydown", e => { if (e.key === "Escape") { $("#modal").classList.remove("open"); $("#settings").hidden = true; $("#thumbPop").hidden = true; } });
+
+// ---------- live refresh
+async function refresh() {
+  try {
+    const [u, r] = await Promise.all([api("/api/uploads"), api("/api/records")]);
+    uploads = u; renderThumbs();
+    const sig = JSON.stringify(r.map(x => [x.id, x.updated_at, x.status]));
+    const editing = document.activeElement?.classList?.contains("field");
+    if (sig !== lastSig && !editing) { records = r; lastSig = sig; renderTabs(); renderList(); }
+    return u.some(x => ["queued", "processing"].includes(x.status)) || local.some(l => l.status === "uploading");
+  } catch { return true; }
+}
+(async function loop() { const busy = await refresh(); setTimeout(loop, busy ? 1500 : 8000); })();
+</script>
+</body>
+</html>

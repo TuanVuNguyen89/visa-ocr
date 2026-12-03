@@ -1,0 +1,14 @@
+services:
+  app:
+    # đổi <dockerhub-user> thành tên tài khoản Docker Hub của bạn
+    image: <dockerhub-user>/visa-ocr:latest
+    container_name: visa-ocr
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:9120:8000"   # chỉ mở cho nginx trên chính VPS này
+    volumes:
+      - ./data:/app/data        # database + ảnh, giữ lại khi cập nhật image
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
